@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Spanisch Trainer</title>
+
+<!-- PWA Einstellungen -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#3a5a40">
+<link rel="manifest" href="manifest.json">
+
+<!-- iPhone Support -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spanisch Trainer">
+
+<style>
+body {
+  font-family:Arial;
+  background:#f4f7f5;
+  text-align:center;
+}
+h1 { color:#3a5a40; }
+
+button {
+  margin:5px;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  background:#cce3de;
+}
+
+.grid {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:10px;
+  max-width:400px;
+  margin:20px auto;
+}
+
+.card {
+  background:white;
+  padding:20px;
+  border-radius:12px;
+  border:2px solid #d8e2dc;
+  cursor:pointer;
+}
+
+.flipped { background:#cce3de; }
+
+#score, #progress { font-weight:bold; }
+
+#splash {
+  position:fixed;
+  top:0;
+  left:0;
+  width:100%;
+  height:100%;
+  background:#3a5a40;
+  color:white;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  font-size:24px;
+  z-index:999;
+}
+</style>
+</head>
+
+<body>
+
+<div id="splash">Spanisch Trainer 🇪🇸</div>
+
+<h1>Spanisch Trainer 🇪🇸</h1>
+<button onclick="startGame()">Neue Runde</button>
+
+<div id="score">Punkte: 0</div>
+<div id="progress">Fortschritt: 0 Wörter gelernt</div>
+
+<div class="grid" id="game"></div>
+
+<script>
+
+// Splash Screen
+setTimeout(()=>{
+  document.getElementById("splash").style.display="none";
+},1500);
+
+// Wörter
+const wordPool = [
+["Hallo","hola"],["Danke","gracias"],["Bitte","por favor"],
+["Ja","sí"],["Nein","no"],["Haus","casa"],["Wasser","agua"],
+["Essen","comida"],["Auto","coche"],["Zeit","tiempo"],
+["Liebe","amor"],["Glücklich","feliz"],["Traurig","triste"],
+["Angst","miedo"],["Freude","alegría"],["Mut","valor"],
+["Freund","amigo"],["Familie","familia"],["Arbeit","trabajo"],
+["Geld","dinero"],["Stadt","ciudad"],["Land","país"]
+];
+
+let score=0;
+let first=null;
+let lock=false;
+
+let learned = JSON.parse(localStorage.getItem("learned") || "[]");
+let difficult = JSON.parse(localStorage.getItem("difficult") || "[]");
+
+function startGame(){
+  score=0;
+  updateScore();
+  first=null;
+
+  let mix = shuffle(wordPool);
+  let selected = mix.slice(0,7);
+
+  let diffWords = difficult.slice(0,3);
+  selected = selected.concat(diffWords);
+
+  selected = shuffle(selected);
+
+  let cards=[];
+  selected.forEach(w=>{
+    cards.push({text:w[0],pair:w[1],lang:"de",id:w.join("-")});
+    cards.push({text:w[1],pair:w[0],lang:"es",id:w.join("-")});
+  });
+
+  cards = shuffle(cards);
+
+  const game=document.getElementById("game");
+  game.innerHTML="";
+
+  cards.forEach(c=>{
+    const div=document.createElement("div");
+    div.classList.add("card");
+
+    div.onclick=()=>{
+      if(lock || div.classList.contains("flipped")) return;
+
+      div.classList.add("flipped");
+      div.innerText=c.text;
+
+      if(c.lang==="es") speak(c.text);
+
+      if(!first){
+        first={div,c};
+      } else {
+        if(first.c.pair===c.text){
+          score+=10;
+          updateScore();
+
+          if(!learned.includes(c.id)){
+            learned.push(c.id);
+            localStorage.setItem("learned", JSON.stringify(learned));
+          }
+
+          first=null;
+
+        } else {
+          score-=2;
+          updateScore();
+
+          if(!difficult.find(d => d.join("-")===c.id)){
+            difficult.push([first.c.text, first.c.pair]);
+            localStorage.setItem("difficult", JSON.stringify(difficult));
+          }
+
+          lock=true;
+          setTimeout(()=>{
+            first.div.classList.remove("flipped");
+            first.div.innerText="";
+            div.classList.remove("flipped");
+            div.innerText="";
+            first=null;
+            lock=false;
+          },800);
+        }
+      }
+
+      updateProgress();
+    };
+
+    game.appendChild(div);
+  });
+}
+
+function updateScore(){
+  document.getElementById("score").innerText="Punkte: "+score;
+}
+
+function updateProgress(){
+  document.getElementById("progress").innerText =
+    "Fortschritt: "+learned.length+" Wörter gelernt";
+}
+
+function speak(word){
+  let msg=new SpeechSynthesisUtterance(word);
+  msg.lang="es-ES";
+  msg.rate=0.9;
+  speechSynthesis.speak(msg);
+}
+
+function shuffle(arr){
+  return arr.sort(()=>Math.random()-0.5);
+}
+
+updateProgress();
+startGame();
+
+</script>
+
+</body>
+</html>
